@@ -14,9 +14,11 @@
 #include <fstream>
 #include <unistd.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <cstdint>
 #include <cstdio>
 #include <stdexcept>
+#include "helper.h"
 using namespace std;
 
 // ---- Constants ----
@@ -1005,15 +1007,21 @@ void writeTdbg(Timeline &timeline, const char *tdbgPath)
     }
 }
 
-int32_t main()
+bool runPipeline(string &error)
 {
     remove("session.tdbg");
     if (!validateProgram("source.bin"))
-        return 1;
+    {
+        error = "invalid source program";
+        return false;
+    }
 
     int64_t mainOffset = resolveProgram("source.bin", "resolve.bin");
     if (mainOffset < 0)
-        return 1;
+    {
+        error = "function resolution failed";
+        return false;
+    }
 
     try
     {
@@ -1023,11 +1031,88 @@ int32_t main()
     }
     catch (const exception &e)
     {
-        cerr << "Error: " << e.what() << endl;
+        error = e.what();
         remove("session.tdbg");
-        return 1;
+        return false;
     }
 
-    cout << "Created session.tdbg" << endl;
-    return 0;
+    return true;
+}
+
+void handleClient(int client)
+{
+    ofstream source("source.bin", ios::binary | ios::trunc);
+    if (!source)
+    {
+        wire::sendText(client, 1, "cannot create source.bin");
+        return;
+    }
+    bool gotStatus = false;
+    bool validStatus = true;
+    bool received = wire::receive(client, [&](const char *bytes, size_t n) {
+        if (!gotStatus && n)
+        {
+            gotStatus = true;
+            validStatus = static_cast<unsigned char>(*bytes) == 0;
+            ++bytes;
+            --n;
+        }
+        if (!validStatus) return false;
+        source.write(bytes, n);
+        return static_cast<bool>(source);
+    }, wire::MAX_UPLOAD + 1);
+    source.close();
+    if (!received || !gotStatus || !validStatus)
+    {
+        remove("source.bin");
+        wire::sendText(client, 1, "upload checksum mismatch or invalid request");
+        return;
+    }
+    string error;
+    if (!runPipeline(error))
+    {
+        wire::sendText(client, 1, error);
+        return;
+    }
+    if (!wire::sendFile(client, "session.tdbg"))
+        cerr << "Could not send session.tdbg" << endl;
+}
+
+int32_t main(int argc, char *argv[])
+{
+    if (argc == 1)
+    {
+        string error;
+        if (!runPipeline(error))
+        {
+            cerr << "Error: " << error << endl;
+            return 1;
+        }
+        cout << "Created session.tdbg" << endl;
+        return 0;
+    }
+    int port;
+    if (argc != 2 || !wire::validPort(argv[1], port))
+    {
+        cerr << "Usage: server [port]" << endl;
+        return 2;
+    }
+    int listener = wire::listenOn(port);
+    if (listener < 0)
+    {
+        cerr << "Cannot listen on port " << port << endl;
+        return 1;
+    }
+    while (true)
+    {
+        int client = accept(listener, nullptr, nullptr);
+        if (client < 0 && errno == EINTR) continue;
+        if (client < 0) break;
+        timeval timeout{5, 0};
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+        handleClient(client);
+        close(client);
+    }
+    close(listener);
+    return 1;
 }
