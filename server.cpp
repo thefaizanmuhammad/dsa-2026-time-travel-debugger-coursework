@@ -577,7 +577,7 @@ int32_t tokenizeLine(const string &line, Token tokens[], int32_t maxTokens)
 
     while (i < line.length())
     {
-        while (i < line.length() && (line[i] == ' ' || line[i] == '\t'))
+        while (i < line.length() && (line[i] == ' ' || line[i] == '\t' || line[i] == '\r'))
         {
             i++;
         }
@@ -594,7 +594,7 @@ int32_t tokenizeLine(const string &line, Token tokens[], int32_t maxTokens)
 
         string word = "";
 
-        while (i < line.length() && line[i] != ' ' && line[i] != '\t')
+        while (i < line.length() && line[i] != ' ' && line[i] != '\t' && line[i] != '\r')
         {
             word += line[i];
             i++;

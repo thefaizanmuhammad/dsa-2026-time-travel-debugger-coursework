@@ -105,7 +105,7 @@ inline bool receive(int fd, const std::function<bool(const char *, size_t)> &pay
         if (n < 0) return false;
         if (n == 0) return checker.valid();
         bytes += static_cast<size_t>(n);
-        if (bytes > maxBytes + 5) return false;
+        if (maxBytes != SIZE_MAX && bytes > maxBytes + 5) return false;
         if (!checker.feed(buf, static_cast<size_t>(n), payload)) return false;
     }
 }
