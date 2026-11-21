@@ -7,6 +7,7 @@
 #include <ctime>
 #include <iostream>
 #include <mutex>
+#include <poll.h>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -58,13 +59,13 @@ void onSignal(int) { running = 0; }
 
 int backend() {
     int fd = wire::connectTo(serverHost, serverPort);
-    if (fd >= 0) return fd;
+    if (fd >= 0) { wire::setSocketTimeout(fd, WAIT_SECONDS); return fd; }
     std::string command = "./server " + std::to_string(serverPort) + " &";
     if (std::system(command.c_str()) != 0) return -1;
     for (int attempt = 0; attempt < 50; ++attempt) {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
         fd = wire::connectTo(serverHost, serverPort);
-        if (fd >= 0) return fd;
+        if (fd >= 0) { wire::setSocketTimeout(fd, WAIT_SECONDS); return fd; }
     }
     return -1;
 }
@@ -110,6 +111,9 @@ void relayOne(ClientInfo client) {
 
 void acceptLoop(int listener) {
     while (running) {
+        pollfd ready{listener, POLLIN, 0};
+        int polled = poll(&ready, 1, 200);
+        if (polled <= 0 || !(ready.revents & POLLIN)) continue;
         sockaddr_in addr{};
         socklen_t length = sizeof(addr);
         int fd = accept(listener, reinterpret_cast<sockaddr *>(&addr), &length);
@@ -118,6 +122,7 @@ void acceptLoop(int listener) {
             if (running) std::perror("accept");
             continue;
         }
+        wire::setSocketTimeout(fd, WAIT_SECONDS);
         char address[INET_ADDRSTRLEN]{};
         inet_ntop(AF_INET, &addr.sin_addr, address, sizeof(address));
         ClientInfo client{fd, address, ntohs(addr.sin_port), std::time(nullptr)};

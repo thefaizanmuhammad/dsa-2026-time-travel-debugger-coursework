@@ -168,8 +168,7 @@ bool requestDebugFile(const std::string &source, const std::string &download,
                       std::string &error) {
     int fd = wire::connectTo(lbHost, lbPort);
     if (fd < 0) { error = "cannot connect to load balancer"; return false; }
-    timeval timeout{30, 0};
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    wire::setSocketTimeout(fd, 30);
     if (!wire::sendFile(fd, source)) {
         error = "cannot upload source file";
         close(fd);

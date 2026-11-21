@@ -29,7 +29,7 @@ const int32_t MAX_TOKENS = MAX_VARS_PER_FRAME + 2; // kW + func_name + upto 16 p
 const int32_t MAX_PATCHES = MAX_FUNCS * 4;
 const uint64_t MAX_SOURCE_BYTES = 15ULL * 1024 * 1024; // sanity cap on the declared file length
 const int32_t IO_BUFFER_SIZE = 64 * 1024;                  // fixed buffer for streaming to/from disk
-const int32_t SOCKET_TIMEOUT_SEC = 5;                      // TODO: apply as SO_RCVTIMEO so a deadclient can't hang the server forever
+const int32_t SOCKET_TIMEOUT_SEC = 5;
 
 // ---- Custom data structures
 
@@ -1108,8 +1108,7 @@ int32_t main(int argc, char *argv[])
         int client = accept(listener, nullptr, nullptr);
         if (client < 0 && errno == EINTR) continue;
         if (client < 0) break;
-        timeval timeout{5, 0};
-        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+        wire::setSocketTimeout(client, SOCKET_TIMEOUT_SEC);
         handleClient(client);
         close(client);
     }

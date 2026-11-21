@@ -138,6 +138,12 @@ inline int connectTo(const std::string &host, int port) {
     return fd;
 }
 
+inline void setSocketTimeout(int fd, int seconds) {
+    timeval timeout{seconds, 0};
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
+}
+
 inline bool validPort(const char *text, int &port) {
     try {
         std::string s(text);
