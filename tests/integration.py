@@ -53,6 +53,9 @@ def main():
             "func foo b\nset a 10\nadd b a\nfunc_end\n"
             "func main\nset k 10\ncall foo k\nfunc_end\n"
         )
+        (work / "invalid.trace").write_text(
+            "func main\nfunc nested\nfunc_end\nfunc_end\n"
+        )
         server = subprocess.Popen(
             [str(args.bin_dir / ("server" + suffix)), str(server_port)], cwd=work
         )
@@ -68,13 +71,15 @@ def main():
                     [str(args.bin_dir / ("client" + suffix)),
                      "127.0.0.1", str(lb_port)],
                     cwd=work,
-                    input="start program.trace\nnext\njmp next 4\nprv\nquit\n",
+                    input="start program.trace\nstart invalid.trace\n"
+                          "next\njmp next 4\nprv\nquit\n",
                     text=True,
                     capture_output=True,
                     timeout=20,
                 )
                 assert result.returncode == 0, result.stderr
                 assert "Step 1/" in result.stdout, result.stdout
+                assert "invalid source program" in result.stdout, result.stdout
                 assert "Step 2/" in result.stdout, result.stdout
                 assert "k = 20" in result.stdout, result.stdout
                 assert "damaged" not in result.stdout, result.stdout
