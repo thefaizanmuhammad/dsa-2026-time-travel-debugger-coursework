@@ -1,0 +1,6 @@
+build/
+*.exe
+source.bin
+resolve.bin
+session.tdbg
+ttdb_session_*.tdbg

@@ -1,5 +1,13 @@
 # DSA 2026 — Time-Travel Debugger
 
+## 20 December 2026 — Phase 02
+
+- Added a shared CRC-32 wire protocol, TCP server mode, queued load balancer, and interactive client.
+- Added local indexed snapshot navigation and preservation of the prior session after a failed start.
+- Verified a client → load balancer → server run, a bad checksum rejection, and a failed source request with the integration test.
+- The Phase 02 deadline is not clearly stated in the supplied 2.0 PDF; confirm it with the course portal or TA.
+
+
 ## Project Progress
 
 This file records the daily progress of **Project 01: Time-Travel Debugger**.

@@ -1,6 +1,6 @@
 # DSA 2026 — Time-Travel Debugger
 
-Project 01 for Data Structures and Algorithms (Phase 01 — Server).
+Project 01 for Data Structures and Algorithms (Phases 01 and 02).
 
 The server takes an existing `source.bin` file containing instructions in the project's C-- language. It checks the program, resolves function calls, executes it, records snapshots, and creates `session.tdbg`.
 
@@ -11,25 +11,39 @@ The server takes an existing `source.bin` file containing instructions in the pr
 3. Pass 0x2: execute from `main` using a custom linked-list Stack and doubly linked Timeline.
 4. Pass 0x3: write the header, snapshots, and dense index to `session.tdbg`.
 
-## Build and run on Ubuntu
+## Build and run on Ubuntu or another POSIX system
 
 ```bash
-g++ -std=c++17 server.cpp -o server
-./server
+g++ -std=c++17 -O2 server.cpp -o server
+g++ -std=c++17 -O2 -pthread load_balancer.cpp -o load_balancer
+g++ -std=c++17 -O2 client.cpp -o client
+
+./server 5001
+# In a second terminal:
+./load_balancer 127.0.0.1 5001 5000
+# In a third terminal:
+./client 127.0.0.1 5000
 ```
 
-`source.bin` must exist in the current directory. On success, the program creates `resolve.bin` and `session.tdbg`. A missing or invalid function produces an error and a nonzero exit code.
+At the client prompt, type `start program.trace`, then `next`, `prv`, or `jmp next 3` / `jmp prv 3`. Type `help` for the command list. The load balancer starts `./server 5001` itself when the backend is unavailable, so starting the server manually is optional. All three programs use the current directory for their generated files.
 
-## Tests
+The server also retains its Phase 01 standalone mode: place `source.bin` in its working directory and run `./server`. On success it creates `resolve.bin` and `session.tdbg`.
+
+## Integration test
 
 ```bash
-g++ -std=c++17 -Werror=return-type test_structures.cpp -o test_structures && ./test_structures
-g++ -std=c++17 -Werror=return-type test_validation.cpp -o test_validation && ./test_validation
-g++ -std=c++17 -Werror=return-type test_resolve.cpp -o test_resolve && ./test_resolve
-g++ -std=c++17 -Werror=return-type test_execution.cpp -o test_execution && ./test_execution
-g++ -std=c++17 -Werror=return-type test_engine.cpp -o test_engine && ./test_engine
-g++ -std=c++17 -Werror=return-type test_tdbg.cpp -o test_tdbg && ./test_tdbg
+mkdir -p build
+g++ -std=c++17 -O2 server.cpp -o build/server
+g++ -std=c++17 -O2 -pthread load_balancer.cpp -o build/load_balancer
+g++ -std=c++17 -O2 client.cpp -o build/client
+python3 tests/integration.py --bin-dir "$(pwd)/build"
 ```
+
+The test runs all three programs, checks navigation and argument updates, rejects a damaged upload, and confirms that a failed `start` leaves the previous session active.
+
+## Phase 02 protocol
+
+Each network message is `[status: 1 byte][payload][CRC-32: 4 bytes]`. Status 0 carries a trace upload or `.tdbg` response; status 1 carries an error. CRC-32 covers the status and payload, and its four-byte trailer uses network byte order. The sender streams the file and appends the trailer. The receiver retains the final four bytes until EOF and verifies them. The load balancer checks both directions and withholds a bad trailer from the next hop. The client uses the network only for `start`; navigation reads local snapshots through the `.tdbg` dense index.
 
 ## `.tdbg` file layout (version 1)
 
@@ -41,4 +55,4 @@ At `indexOffset`, the file contains `stepCount` consecutive `int64_t` offsets. E
 
 ## Notes
 
-The starter's Phase 01 assumes `source.bin` is already present, so socket receiving and the Phase 02 client are outside this deliverable. Function arguments are copied into the called frame and copied back to the caller when the function returns. Execution snapshots are stored after executed instructions, including the initial `main` frame.
+Function arguments are copied into the called frame and copied back to the caller when the function returns. Execution snapshots are stored after executed instructions, including the initial `main` frame. The server handles one request at a time; the load balancer queues up to eight waiting clients.
