@@ -29,6 +29,23 @@ At the client prompt, type `start program.trace`, then `next`, `prv`, or `jmp ne
 
 The server also retains its Phase 01 standalone mode: place `source.bin` in its working directory and run `./server`. On success it creates `resolve.bin` and `session.tdbg`.
 
+### Create a sample trace
+
+The client needs a local trace file for `start`. Before launching the client, save this example as `program.trace` in its working directory. It matches the valid input from the [integration test](tests/integration.py).
+
+```text
+func foo b
+set a 10
+add b a
+func_end
+func main
+set k 10
+call foo k
+func_end
+```
+
+Start the client and enter `start program.trace`. Use `next` to step through the call and watch `k` change from 10 to 20. Use `prv` to inspect the preceding snapshot.
+
 ## Integration test
 
 ```bash
